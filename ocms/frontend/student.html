@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Panel</title>
+</head>
+<body>
+
+<h2>Available Courses</h2>
+<button onclick="logout()">Logout</button>
+
+<ul id="courses"></ul>
+
+<script>
+const API = "http://127.0.0.1:8000/api/courses/";
+
+function logout(){
+    localStorage.clear();
+    window.location.href="login.html";
+}
+
+async function loadCourses(){
+    const res = await fetch(API);
+    const courses = await res.json();
+
+    let html = "";
+
+    for (let course of courses){
+        html += `
+            <li>
+                <b onclick="loadModules(${course.id})" style="cursor:pointer;">
+                    ${course.title} (${course.level})
+                </b>
+                <ul id="modules-${course.id}"></ul>
+            </li>
+        `;
+    }
+
+    document.getElementById("courses").innerHTML = html;
+}
+
+async function loadModules(courseId){
+    const res = await fetch(API + courseId + "/modules/");
+    const modules = await res.json();
+
+    let html = "";
+
+    for (let module of modules){
+        html += `
+            <li>
+                <span onclick="loadLectures(${module.id})" style="cursor:pointer;">
+                    📘 ${module.title}
+                </span>
+                <ul id="lectures-${module.id}"></ul>
+            </li>
+        `;
+    }
+
+    document.getElementById("modules-" + courseId).innerHTML = html;
+}
+
+async function loadLectures(moduleId){
+    const res = await fetch(API + "modules/" + moduleId + "/lectures/");
+    const lectures = await res.json();
+
+    let html = "";
+
+    for (let lecture of lectures){
+        html += `
+            <li>
+                🎥 ${lecture.title} (${lecture.duration} sec)
+            </li>
+        `;
+    }
+
+    document.getElementById("lectures-" + moduleId).innerHTML = html;
+}
+
+loadCourses();
+</script>
+
+</body>
+</html>

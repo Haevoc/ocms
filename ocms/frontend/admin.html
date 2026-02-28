@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Panel</title>
+</head>
+<body>
+
+<h2>Admin Panel — Manage Categories</h2>
+<button onclick="logout()">Logout</button>
+
+<hr>
+
+<h3>Create Category</h3>
+<input id="name" placeholder="Category name">
+<input id="slug" placeholder="Slug">
+<button onclick="createCategory()">Create</button>
+
+<h3>All Categories</h3>
+<ul id="categoryList"></ul>
+
+<script>
+const API = "http://127.0.0.1:8000/api/courses/";
+const token = localStorage.getItem("access");
+
+function logout(){
+    localStorage.clear();
+    window.location.href="login.html";
+}
+
+async function loadCategories(){
+    const res = await fetch(API + "categories/");
+    const data = await res.json();
+
+    document.getElementById("categoryList").innerHTML =
+        data.map(c => `<li>${c.id} — ${c.name}</li>`).join("");
+}
+
+async function createCategory(){
+    await fetch(API + "categories/create/",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer " + token
+        },
+        body:JSON.stringify({
+            name:document.getElementById("name").value,
+            slug:document.getElementById("slug").value
+        })
+    });
+
+    loadCategories();
+}
+
+loadCategories();
+</script>
+
+</body>
+</html>

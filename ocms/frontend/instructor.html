@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Instructor Panel</title>
+</head>
+<body>
+
+<h2>Instructor Dashboard</h2>
+<button onclick="logout()">Logout</button>
+
+<p id="msg" style="color:green"></p>
+<p id="err" style="color:red"></p>
+
+<hr>
+<h3>Course</h3>
+<input id="course_title" placeholder="Title">
+<select id="course_category"></select>
+<button onclick="saveCourse()">Save Course</button>
+
+<hr>
+<h3>Module</h3>
+<select id="module_course"></select>
+<input id="module_title" placeholder="Module title">
+<input id="module_order" placeholder="Order">
+<button onclick="saveModule()">Save Module</button>
+
+<hr>
+<h3>Lecture</h3>
+
+<select id="lecture_course"></select>
+<select id="lecture_module">
+    <option value="">Select module</option>
+</select>
+
+<input id="lecture_title" placeholder="Lecture title">
+<input id="lecture_video" placeholder="Video URL">
+<input id="lecture_notes" placeholder="Notes">
+<input id="lecture_order" placeholder="Order">
+<input id="lecture_duration" placeholder="Duration">
+
+<button onclick="saveLecture()">Save Lecture</button>
+
+<hr>
+<h3>Your Courses</h3>
+<ul id="list"></ul>
+
+<script>
+const API="http://127.0.0.1:8000/api/courses/";
+const token=localStorage.getItem("access");
+
+let editCourseId=null;
+let editModuleId=null;
+let editLectureId=null;
+
+function logout(){localStorage.clear();location="login.html";}
+function ok(t){msg.innerText=t;err.innerText="";}
+function fail(t){err.innerText=t;msg.innerText="";}
+
+/* LOAD DROPDOWNS */
+
+async function loadCategories(){
+ let r=await fetch(API+"categories/");
+ let d=await r.json();
+ course_category.innerHTML=d.map(x=>`<option value=${x.id}>${x.name}</option>`).join("");
+}
+
+async function loadCoursesDropdown(){
+ let r=await fetch(API+"instructor/",{headers:{Authorization:"Bearer "+token}});
+ let d=await r.json();
+ module_course.innerHTML=d.map(x=>`<option value=${x.id}>${x.title}</option>`).join("");
+}
+
+async function loadModulesDropdown(){
+ let cid=module_course.value;
+ let r=await fetch(API+cid+"/modules/");
+ let d=await r.json();
+ lecture_module.innerHTML=d.map(x=>`<option value=${x.id}>${x.title}</option>`).join("");
+}
+
+module_course.addEventListener("change",loadModulesDropdown);
+
+/* SAVE COURSE */
+
+async function saveCourse(){
+ let url=editCourseId?API+editCourseId+"/":API+"create/";
+ let method=editCourseId?"PATCH":"POST";
+
+ let res=await fetch(url,{
+ method:method,
+ headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+ body:JSON.stringify({
+ title:course_title.value,
+ description:"",
+ price:0,
+ level:"Beginner",
+ category:course_category.value,
+ is_published:true
+ })
+ });
+
+ let data=await res.json();
+ res.ok?ok("Course saved"):fail(JSON.stringify(data));
+ editCourseId=null;
+ refresh();
+}
+
+/* SAVE MODULE */
+
+async function saveModule(){
+ let url=editModuleId?API+"modules/"+editModuleId+"/edit/":API+"modules/create/";
+ let method=editModuleId?"PATCH":"POST";
+
+ let res=await fetch(url,{
+ method:method,
+ headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+ body:JSON.stringify({
+ course:module_course.value,
+ title:module_title.value,
+ order:module_order.value
+ })
+ });
+
+ let data=await res.json();
+ res.ok?ok("Module saved"):fail(JSON.stringify(data));
+ editModuleId=null;
+ refresh();
+}
+
+/* SAVE LECTURE */
+
+async function saveLecture(){
+
+ if(!lecture_module.value){
+   fail("Please select module first");
+   return;
+ }
+
+ let url=editLectureId?API+"lectures/"+editLectureId+"/edit/":API+"lectures/create/";
+ let method=editLectureId?"PATCH":"POST";
+
+ let res=await fetch(url,{
+ method:method,
+ headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+ body:JSON.stringify({
+ module:lecture_module.value,
+ title:lecture_title.value,
+ video_url:lecture_video.value,
+ notes:lecture_notes.value,
+ order:lecture_order.value,
+ duration:lecture_duration.value
+ })
+ });
+
+ let data=await res.json();
+ res.ok?ok("Lecture saved"):fail(JSON.stringify(data));
+ editLectureId=null;
+ refresh();
+}
+
+/* LIST */
+
+async function refresh(){
+ let r=await fetch(API+"instructor/",{headers:{Authorization:"Bearer "+token}});
+ let d=await r.json();
+ list.innerHTML=d.map(c=>`
+ <li>
+ <b onclick="selectCourse(${c.id},'${c.title}',${c.category})">${c.title}</b>
+ </li>`).join("");
+ loadCoursesDropdown();
+ loadModulesDropdown();
+}
+
+async function loadLectureCourses(){
+ let r=await fetch(API+"instructor/",{headers:{Authorization:"Bearer "+token}});
+ let d=await r.json();
+
+ lecture_course.innerHTML='<option value="">Select course</option>' +
+   d.map(x=>`<option value=${x.id}>${x.title}</option>`).join("");
+}
+
+lecture_course.addEventListener("change", async ()=>{
+ let cid = lecture_course.value;
+
+ if(!cid){
+   lecture_module.innerHTML='<option value="">Select module</option>';
+   return;
+ }
+
+ let r = await fetch(API+cid+"/modules/");
+ let d = await r.json();
+
+ lecture_module.innerHTML='<option value="">Select module</option>' +
+   d.map(x=>`<option value=${x.id}>${x.title}</option>`).join("");
+});
+
+function selectCourse(id,title,cat){
+ editCourseId=id;
+ course_title.value=title;
+ course_category.value=cat;
+}
+
+loadCategories();
+loadLectureCourses();
+refresh();
+</script>
+
+</body>
+</html>
